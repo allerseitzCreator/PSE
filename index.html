@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interaktives Periodensystem der Elemente</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --text: #1b1f24;
+    --muted: #5b6470;
+    --border: #d5d9df;
+    --accent: #2b5fd9;
+    --tile: 64px;
+    --gap: 4px;
+
+    --c-nichtmetall: #c8ecc4;
+    --c-edelgas: #d7d0f5;
+    --c-alkali: #f9c9c4;
+    --c-erdalkali: #fde2b8;
+    --c-halbmetall: #cfe9e4;
+    --c-metall: #d6dde6;
+    --c-uebergang: #f6efb3;
+    --c-halogen: #bfe3f5;
+    --c-lanthanoid: #f6cfe6;
+    --c-actinoid: #e8cdf0;
+    --c-unbekannt: #e6e6e6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 20px 24px 8px;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  .sub { margin: 0; color: var(--muted); font-size: .92rem; }
+
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+    padding: 12px 24px;
+  }
+  .search {
+    position: relative;
+  }
+  .search input {
+    width: 340px; max-width: 80vw;
+    padding: 9px 12px; font-size: .95rem;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text);
+  }
+  .search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .toggle button {
+    border: 0; background: transparent; padding: 8px 14px; font: inherit; font-size: .9rem; cursor: pointer; color: var(--text);
+  }
+  .toggle button + button { border-left: 1px solid var(--border); }
+  .toggle button.active { background: var(--accent); color: #fff; }
+  .toggle-label { font-size: .9rem; color: var(--muted); margin-right: 6px; }
+  .hits { font-size: .88rem; color: var(--muted); }
+
+  .wrap { overflow-x: auto; padding: 8px 24px 16px; }
+  .table {
+    display: grid;
+    grid-template-columns: 84px repeat(18, var(--tile)) 76px;
+    grid-auto-rows: auto;
+    gap: var(--gap);
+    width: max-content;
+    position: relative;
+  }
+  .glabel, .plabel {
+    font-size: .75rem; color: var(--muted); font-weight: 600;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .plabel { align-items: center; justify-content: flex-end; padding-right: 8px; white-space: nowrap; font-size: .8rem; color: var(--text); }
+  .slabel { font-size: .8rem; font-weight: 700; display: flex; align-items: center; padding-left: 8px; white-space: nowrap; }
+  .glabel { height: 24px; font-size: .95rem; color: var(--text); font-weight: 700; }
+  .glabel.neben { align-self: end; padding-bottom: 4px; }
+
+  .el {
+    height: var(--tile);
+    border-radius: 6px;
+    border: 1px solid rgba(0,0,0,.12);
+    padding: 3px 4px;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    cursor: pointer;
+    transition: transform .12s ease, box-shadow .12s ease, opacity .15s ease, filter .15s ease;
+    color: #1b1f24;
+    user-select: none;
+    position: relative;
+  }
+  .el:hover, .el:focus-visible {
+    transform: scale(1.12);
+    box-shadow: 0 6px 16px rgba(0,0,0,.22);
+    z-index: 5;
+    outline: none;
+  }
+  .el .top { display: flex; justify-content: space-between; font-size: .66rem; line-height: 1; }
+  .el .z { font-weight: 600; }
+  .el .en { color: #2c333b; }
+  .el .sym { font-size: 1.35rem; font-weight: 800; text-align: center; align-self: center; line-height: 1; }
+  .el .mass { font-size: .64rem; text-align: center; line-height: 1; }
+  .el.dim { opacity: .18; filter: grayscale(.7); }
+  .el.hit { box-shadow: 0 0 0 3px var(--accent); }
+
+  .placeholder {
+    height: var(--tile);
+    border-radius: 6px;
+    border: 1px dashed #9aa3ad;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: .68rem; color: var(--muted); line-height: 1.25;
+  }
+  .spacer { height: 14px; grid-column: 1 / -1; }
+  .frow-label { font-size: .68rem; color: var(--muted); display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; text-align: right; line-height: 1.2; }
+
+  /* Kachel-Schlüssel */
+  .keybox {
+    grid-column: 4 / span 8; grid-row: 2 / span 3;
+    display: flex; gap: 14px; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .keytile {
+    width: 96px; height: 96px; border-radius: 8px; border: 1px solid #9aa3ad; background: var(--panel);
+    padding: 5px 6px; display: grid; grid-template-rows: auto 1fr auto;
+  }
+  .keytile .top { display: flex; justify-content: space-between; font-size: .8rem; }
+  .keytile .sym { font-size: 2rem; font-weight: 800; text-align: center; align-self: center; }
+  .keytile .mass { font-size: .78rem; text-align: center; }
+  .keytext { font-size: .78rem; color: var(--muted); line-height: 1.55; }
+  .keytext b { color: var(--text); font-weight: 600; }
+  .keygroups { border-left: 1px solid var(--border); padding-left: 14px; }
+  .mainkey { display: flex; gap: 14px; align-items: center; padding: 4px 24px 6px; }
+
+  .legend {
+    padding: 4px 24px 24px;
+  }
+  .legend h2 { font-size: .95rem; margin: 0 0 8px; }
+  .legend-items { display: flex; flex-wrap: wrap; gap: 8px; }
+  .legend-item {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid var(--border); background: var(--panel); border-radius: 999px;
+    padding: 5px 12px 5px 6px; font: inherit; font-size: .86rem; cursor: pointer; color: var(--text);
+  }
+  .legend-item .sw { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+  .legend-item.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .legend-hint { font-size: .8rem; color: var(--muted); margin-top: 8px; }
+  .scale { display: flex; align-items: center; gap: 10px; font-size: .85rem; flex-wrap: wrap; }
+  .scale .bar { width: 320px; max-width: 70vw; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.15); }
+  .scale .na { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
+  .scale .na span { width: 18px; height: 16px; border-radius: 3px; background: var(--c-unbekannt); border: 1px solid rgba(0,0,0,.15); display: inline-block; }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 50;
+    background: #1b1f24; color: #fff; padding: 5px 9px; border-radius: 6px;
+    font-size: .85rem; white-space: nowrap; opacity: 0; transition: opacity .1s;
+  }
+  #tooltip.show { opacity: 1; }
+
+  /* Detailfenster */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(15,20,28,.5);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border-radius: 14px; width: 980px; max-width: 100%;
+    height: 640px; max-height: 94vh; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    display: grid; grid-template-columns: 300px 1fr;
+  }
+  .m-side { display: flex; flex-direction: column; background: #eef1f5; border-right: 1px solid var(--border); min-height: 0; }
+  .m-head { position: relative; padding: 14px 18px 12px; color: #1b1f24; }
+  .m-head .row { display: flex; justify-content: space-between; align-items: center; }
+  .m-head .z { font-size: 1.05rem; font-weight: 700; }
+  .close {
+    width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,.6);
+    font-size: 1.4rem; cursor: pointer; line-height: 1; color: #1b1f24;
+  }
+  .close:hover { background: #fff; }
+  .mini {
+    display: grid; grid-template-columns: repeat(18, 11px); grid-auto-rows: 11px; gap: 2px;
+    justify-content: center; margin: 10px 0 12px;
+  }
+  .mini span { background: rgba(0,0,0,.18); border-radius: 2px; }
+  .mini span.cur { background: #fff; box-shadow: 0 0 0 2px #1b1f24; }
+  .mini .gap { background: transparent; }
+  .m-head .sym { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+  .m-head .name { font-size: 1.05rem; font-weight: 600; margin-top: 2px; }
+  .m-head .mass { font-size: 1.05rem; font-weight: 600; align-self: flex-end; }
+  .m-nav { display: flex; flex-direction: column; }
+  .m-nav button {
+    text-align: left; border: 0; border-left: 5px solid transparent; background: transparent;
+    padding: 14px 18px; font: inherit; font-size: 1rem; cursor: pointer; color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+  .m-nav button:hover { background: #e2e7ee; }
+  .m-nav button.active { background: #d6deea; border-left-color: #2f4a6e; font-weight: 600; }
+  .m-side .spacer2 { flex: 1; }
+  .m-arrows { display: flex; justify-content: space-between; padding: 0 18px 8px; font-size: .8rem; color: var(--muted); }
+  .m-arrows button { border: 1px solid var(--border); background: var(--panel); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; color: var(--text); }
+  .cmp-btn {
+    margin: 6px 18px 18px; padding: 11px 14px; border: 2px solid #2f4a6e; background: var(--panel);
+    font: inherit; font-size: 1rem; font-weight: 600; color: #2f4a6e; border-radius: 8px; cursor: pointer;
+  }
+  .cmp-btn:hover, .cmp-btn.active { background: #2f4a6e; color: #fff; }
+  .m-main { display: flex; flex-direction: column; min-height: 0; }
+  .m-title { background: #2f4a6e; color: #fff; text-align: center; font-size: 1.25rem; padding: 14px; margin: 0; font-weight: 500; }
+  .m-body { overflow-y: auto; padding: 14px 18px 20px; background: #dfe7f1; flex: 1; }
+  .rows { background: var(--panel); border-radius: 8px; overflow: hidden; }
+  .rows .r { display: grid; grid-template-columns: minmax(180px, 42%) 1fr; gap: 12px; padding: 11px 16px; border-bottom: 1px solid #e4e9f0; font-size: .95rem; }
+  .rows .r:last-child { border-bottom: 0; }
+  .rows .k { color: var(--muted); }
+  .rows .v { text-align: right; font-weight: 500; }
+  .m-body h4 { text-align: center; font-size: 1.1rem; font-weight: 600; margin: 20px 0 8px; }
+  .desc { background: var(--panel); border-radius: 8px; padding: 14px 18px; font-size: 1rem; line-height: 1.6; margin: 0; }
+  .person { display: flex; gap: 18px; align-items: center; background: var(--panel); border-radius: 8px; padding: 14px 16px; margin-top: 12px; }
+  .person svg { flex: none; }
+  .person div { font-size: 1.05rem; line-height: 1.5; }
+  .cmp-pick { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .cmp-pick select { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+  .cmp { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 8px; overflow: hidden; font-size: .92rem; }
+  .cmp th, .cmp td { padding: 9px 12px; border-bottom: 1px solid #e4e9f0; text-align: left; vertical-align: top; }
+  .cmp th { background: #eef1f5; font-size: 1.05rem; }
+  .cmp td:first-child { color: var(--muted); width: 34%; }
+  .src { font-size: .78rem; color: var(--muted); margin-top: 14px; }
+
+  @media (max-width: 760px) {
+    .modal { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: 94vh; }
+    .m-side { border-right: 0; }
+    .mini { display: none; }
+    .m-nav { flex-direction: row; overflow-x: auto; }
+    .m-nav button { border-left: 0; border-bottom: 4px solid transparent; white-space: nowrap; padding: 10px 12px; }
+    .m-nav button.active { border-bottom-color: #2f4a6e; }
+    .m-side .spacer2, .m-arrows { display: none; }
+    .cmp-btn { margin: 8px 12px; }
+    .rows .r { grid-template-columns: 1fr; gap: 2px; }
+    .rows .v { text-align: left; }
+  }
+
+  footer { padding: 0 24px 24px; font-size: .78rem; color: var(--muted); }
+
+  @media (max-width: 700px) {
+    :root { --tile: 56px; }
+    header, .controls, .wrap, .legend, footer { padding-left: 12px; padding-right: 12px; }
+    .el .sym { font-size: 1.15rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Periodensystem der Elemente</h1>
+  <p class="sub">Klicke auf ein Element für Details · Klicke auf einen Eintrag der Legende, um ihn hervorzuheben</p>
+</header>
+
+<div class="controls">
+  <div class="search">
+    <input id="search" type="search" placeholder="Suche: Name, Symbol oder Ordnungszahl …" aria-label="Elemente suchen" autocomplete="off">
+  </div>
+  <div>
+    <span class="toggle-label">Farbgebung:</span>
+    <div class="toggle" role="group" aria-label="Farbgebung">
+      <button id="modeMnh" class="active" type="button">Metalle / Nichtmetalle / Halbmetalle</button>
+      <button id="modePer" type="button">nach Schale</button>
+    </div>
+  </div>
+  <div>
+    <span class="toggle-label">Ansicht:</span>
+    <div id="viewToggle" class="toggle" role="group" aria-label="Ansicht">
+      <button type="button" data-view="full" class="active">Vollständig</button>
+      <button type="button" data-view="hn">Haupt- und Nebengruppen</button>
+      <button type="button" data-view="main">Nur Hauptgruppen</button>
+    </div>
+  </div>
+  <span id="hits" class="hits"></span>
+</div>
+
+<div id="mainKey" class="mainkey" style="display:none"></div>
+<div class="wrap">
+  <div id="table" class="table"></div>
+</div>
+
+<section class="legend">
+  <h2 id="legendTitle"></h2>
+  <div id="legend"></div>
+</section>
+
+<footer>
+  Relative Atommassen nach IUPAC (in der Übersicht auf eine Nachkommastelle gerundet, im Detailfenster genauer); Werte in eckigen Klammern: Massenzahl des langlebigsten Isotops.
+  Elektronegativität nach Pauling (in der Übersicht auf eine Nachkommastelle gerundet); „–“ = kein Wert bekannt bzw. nicht definiert.
+</footer>
+
+<div id="tooltip" role="tooltip"></div>
+
+<div id="overlay" class="overlay" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mName">
+    <aside class="m-side">
+      <div id="mHead" class="m-head">
+        <div class="row">
+          <button id="mClose" class="close" type="button" aria-label="Schließen">×</button>
+          <span id="mZ" class="z"></span>
+        </div>
+        <div id="mMini" class="mini" aria-hidden="true"></div>
+        <div class="row">
+          <div><div id="mSym" class="sym"></div><div id="mName" class="name"></div></div>
+          <span id="mMass" class="mass"></span>
+        </div>
+      </div>
+      <nav id="mNav" class="m-nav">
+        <button type="button" data-tab="allg">Allgemeines</button>
+        <button type="button" data-tab="basis">Basisinformationen</button>
+        <button type="button" data-tab="entd">Entdecker</button>
+      </nav>
+      <div class="spacer2"></div>
+      <div class="m-arrows">
+        <button id="mPrev" type="button" aria-label="Vorheriges Element">‹ zurück</button>
+        <span>Pfeiltasten ← →</span>
+        <button id="mNext" type="button" aria-label="Nächstes Element">weiter ›</button>
+      </div>
+      <button id="mCmpBtn" class="cmp-btn" type="button">⇄ Elementvergleich</button>
+    </aside>
+    <section class="m-main">
+      <h3 id="mTitle" class="m-title"></h3>
+      <div id="mBody" class="m-body"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+// Format: Ordnungszahl|Symbol|Name|rel. Atommasse|EN (Pauling)|Kategorie|Aggregatzustand|Elektronenkonfiguration
+const RAW = `
+1|H|Wasserstoff|1.008|2.20|nichtmetall|g|1s¹
+2|He|Helium|4.003||edelgas|g|1s²
+3|Li|Lithium|6.94|0.98|alkali|s|[He] 2s¹
+4|Be|Beryllium|9.012|1.57|erdalkali|s|[He] 2s²
+5|B|Bor|10.81|2.04|halbmetall|s|[He] 2s² 2p¹
+6|C|Kohlenstoff|12.011|2.55|nichtmetall|s|[He] 2s² 2p²
+7|N|Stickstoff|14.007|3.04|nichtmetall|g|[He] 2s² 2p³
+8|O|Sauerstoff|15.999|3.44|nichtmetall|g|[He] 2s² 2p⁴
+9|F|Fluor|18.998|3.98|halogen|g|[He] 2s² 2p⁵
+10|Ne|Neon|20.180||edelgas|g|[He] 2s² 2p⁶
+11|Na|Natrium|22.990|0.93|alkali|s|[Ne] 3s¹
+12|Mg|Magnesium|24.305|1.31|erdalkali|s|[Ne] 3s²
+13|Al|Aluminium|26.982|1.61|metall|s|[Ne] 3s² 3p¹
+14|Si|Silicium|28.085|1.90|halbmetall|s|[Ne] 3s² 3p²
+15|P|Phosphor|30.974|2.19|nichtmetall|s|[Ne] 3s² 3p³
+16|S|Schwefel|32.06|2.58|nichtmetall|s|[Ne] 3s² 3p⁴
+17|Cl|Chlor|35.45|3.16|halogen|g|[Ne] 3s² 3p⁵
+18|Ar|Argon|39.948||edelgas|g|[Ne] 3s² 3p⁶
+19|K|Kalium|39.098|0.82|alkali|s|[Ar] 4s¹
+20|Ca|Calcium|40.078|1.00|erdalkali|s|[Ar] 4s²
+21|Sc|Scandium|44.956|1.36|uebergang|s|[Ar] 3d¹ 4s²
+22|Ti|Titan|47.867|1.54|uebergang|s|[Ar] 3d² 4s²
+23|V|Vanadium|50.942|1.63|uebergang|s|[Ar] 3d³ 4s²
+24|Cr|Chrom|51.996|1.66|uebergang|s|[Ar] 3d⁵ 4s¹
+25|Mn|Mangan|54.938|1.55|uebergang|s|[Ar] 3d⁵ 4s²
+26|Fe|Eisen|55.845|1.83|uebergang|s|[Ar] 3d⁶ 4s²
+27|Co|Cobalt|58.933|1.88|uebergang|s|[Ar] 3d⁷ 4s²
+28|Ni|Nickel|58.693|1.91|uebergang|s|[Ar] 3d⁸ 4s²
+29|Cu|Kupfer|63.546|1.90|uebergang|s|[Ar] 3d¹⁰ 4s¹
+30|Zn|Zink|65.38|1.65|uebergang|s|[Ar] 3d¹⁰ 4s²
+31|Ga|Gallium|69.723|1.81|metall|s|[Ar] 3d¹⁰ 4s² 4p¹
+32|Ge|Germanium|72.630|2.01|halbmetall|s|[Ar] 3d¹⁰ 4s² 4p²
+33|As|Arsen|74.922|2.18|halbmetall|s|[Ar] 3d¹⁰ 4s² 4p³
+34|Se|Selen|78.971|2.55|nichtmetall|s|[Ar] 3d¹⁰ 4s² 4p⁴
+35|Br|Brom|79.904|2.96|halogen|l|[Ar] 3d¹⁰ 4s² 4p⁵
+36|Kr|Krypton|83.798|3.00|edelgas|g|[Ar] 3d¹⁰ 4s² 4p⁶
+37|Rb|Rubidium|85.468|0.82|alkali|s|[Kr] 5s¹
+38|Sr|Strontium|87.62|0.95|erdalkali|s|[Kr] 5s²
+39|Y|Yttrium|88.906|1.22|uebergang|s|[Kr] 4d¹ 5s²
+40|Zr|Zirconium|91.224|1.33|uebergang|s|[Kr] 4d² 5s²
+41|Nb|Niob|92.906|1.6|uebergang|s|[Kr] 4d⁴ 5s¹
+42|Mo|Molybdän|95.95|2.16|uebergang|s|[Kr] 4d⁵ 5s¹
+43|Tc|Technetium|[98]|1.9|uebergang|s|[Kr] 4d⁵ 5s²
+44|Ru|Ruthenium|101.07|2.2|uebergang|s|[Kr] 4d⁷ 5s¹
+45|Rh|Rhodium|102.91|2.28|uebergang|s|[Kr] 4d⁸ 5s¹
+46|Pd|Palladium|106.42|2.20|uebergang|s|[Kr] 4d¹⁰
+47|Ag|Silber|107.87|1.93|uebergang|s|[Kr] 4d¹⁰ 5s¹
+48|Cd|Cadmium|112.41|1.69|uebergang|s|[Kr] 4d¹⁰ 5s²
+49|In|Indium|114.82|1.78|metall|s|[Kr] 4d¹⁰ 5s² 5p¹
+50|Sn|Zinn|118.71|1.96|metall|s|[Kr] 4d¹⁰ 5s² 5p²
+51|Sb|Antimon|121.76|2.05|halbmetall|s|[Kr] 4d¹⁰ 5s² 5p³
+52|Te|Tellur|127.60|2.1|halbmetall|s|[Kr] 4d¹⁰ 5s² 5p⁴
+53|I|Iod|126.90|2.66|halogen|s|[Kr] 4d¹⁰ 5s² 5p⁵
+54|Xe|Xenon|131.29|2.6|edelgas|g|[Kr] 4d¹⁰ 5s² 5p⁶
+55|Cs|Caesium|132.91|0.79|alkali|s|[Xe] 6s¹
+56|Ba|Barium|137.33|0.89|erdalkali|s|[Xe] 6s²
+57|La|Lanthan|138.91|1.10|lanthanoid|s|[Xe] 5d¹ 6s²
+58|Ce|Cer|140.12|1.12|lanthanoid|s|[Xe] 4f¹ 5d¹ 6s²
+59|Pr|Praseodym|140.91|1.13|lanthanoid|s|[Xe] 4f³ 6s²
+60|Nd|Neodym|144.24|1.14|lanthanoid|s|[Xe] 4f⁴ 6s²
+61|Pm|Promethium|[145]|1.13|lanthanoid|s|[Xe] 4f⁵ 6s²
+62|Sm|Samarium|150.36|1.17|lanthanoid|s|[Xe] 4f⁶ 6s²
+63|Eu|Europium|151.96|1.2|lanthanoid|s|[Xe] 4f⁷ 6s²
+64|Gd|Gadolinium|157.25|1.20|lanthanoid|s|[Xe] 4f⁷ 5d¹ 6s²
+65|Tb|Terbium|158.93|1.1|lanthanoid|s|[Xe] 4f⁹ 6s²
+66|Dy|Dysprosium|162.50|1.22|lanthanoid|s|[Xe] 4f¹⁰ 6s²
+67|Ho|Holmium|164.93|1.23|lanthanoid|s|[Xe] 4f¹¹ 6s²
+68|Er|Erbium|167.26|1.24|lanthanoid|s|[Xe] 4f¹² 6s²
+69|Tm|Thulium|168.93|1.25|lanthanoid|s|[Xe] 4f¹³ 6s²
+70|Yb|Ytterbium|173.05|1.1|lanthanoid|s|[Xe] 4f¹⁴ 6s²
+71|Lu|Lutetium|174.97|1.27|lanthanoid|s|[Xe] 4f¹⁴ 5d¹ 6s²
+72|Hf|Hafnium|178.49|1.3|uebergang|s|[Xe] 4f¹⁴ 5d² 6s²
+73|Ta|Tantal|180.95|1.5|uebergang|s|[Xe] 4f¹⁴ 5d³ 6s²
+74|W|Wolfram|183.84|2.36|uebergang|s|[Xe] 4f¹⁴ 5d⁴ 6s²
+75|Re|Rhenium|186.21|1.9|uebergang|s|[Xe] 4f¹⁴ 5d⁵ 6s²
+76|Os|Osmium|190.23|2.2|uebergang|s|[Xe] 4f¹⁴ 5d⁶ 6s²
+77|Ir|Iridium|192.22|2.20|uebergang|s|[Xe] 4f¹⁴ 5d⁷ 6s²
+78|Pt|Platin|195.08|2.28|uebergang|s|[Xe] 4f¹⁴ 5d⁹ 6s¹
+79|Au|Gold|196.97|2.54|uebergang|s|[Xe] 4f¹⁴ 5d¹⁰ 6s¹
+80|Hg|Quecksilber|200.59|2.00|uebergang|l|[Xe] 4f¹⁴ 5d¹⁰ 6s²
+81|Tl|Thallium|204.38|1.62|metall|s|[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p¹
+82|Pb|Blei|207.2|1.87|metall|s|[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²
+83|Bi|Bismut|208.98|2.02|metall|s|[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³
+84|Po|Polonium|[209]|2.0|halbmetall|s|[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴
+85|At|Astat|[210]|2.2|halogen|s|[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁵
+86|Rn|Radon|[222]|2.2|edelgas|g|[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶
+87|Fr|Francium|[223]|0.7|alkali|s|[Rn] 7s¹
+88|Ra|Radium|[226]|0.9|erdalkali|s|[Rn] 7s²
+89|Ac|Actinium|[227]|1.1|actinoid|s|[Rn] 6d¹ 7s²
+90|Th|Thorium|232.04|1.3|actinoid|s|[Rn] 6d² 7s²
+91|Pa|Protactinium|231.04|1.5|actinoid|s|[Rn] 5f² 6d¹ 7s²
+92|U|Uran|238.03|1.38|actinoid|s|[Rn] 5f³ 6d¹ 7s²
+93|Np|Neptunium|[237]|1.36|actinoid|s|[Rn] 5f⁴ 6d¹ 7s²
+94|Pu|Plutonium|[244]|1.28|actinoid|s|[Rn] 5f⁶ 7s²
+95|Am|Americium|[243]|1.13|actinoid|s|[Rn] 5f⁷ 7s²
+96|Cm|Curium|[247]|1.28|actinoid|s|[Rn] 5f⁷ 6d¹ 7s²
+97|Bk|Berkelium|[247]|1.3|actinoid|s|[Rn] 5f⁹ 7s²
+98|Cf|Californium|[251]|1.3|actinoid|s|[Rn] 5f¹⁰ 7s²
+99|Es|Einsteinium|[252]|1.3|actinoid|s|[Rn] 5f¹¹ 7s²
+100|Fm|Fermium|[257]|1.3|actinoid|u|[Rn] 5f¹² 7s²
+101|Md|Mendelevium|[258]|1.3|actinoid|u|[Rn] 5f¹³ 7s²
+102|No|Nobelium|[259]|1.3|actinoid|u|[Rn] 5f¹⁴ 7s²
+103|Lr|Lawrencium|[266]||actinoid|u|[Rn] 5f¹⁴ 7s² 7p¹
+104|Rf|Rutherfordium|[267]||uebergang|u|[Rn] 5f¹⁴ 6d² 7s²
+105|Db|Dubnium|[268]||uebergang|u|[Rn] 5f¹⁴ 6d³ 7s²
+106|Sg|Seaborgium|[269]||uebergang|u|[Rn] 5f¹⁴ 6d⁴ 7s²
+107|Bh|Bohrium|[270]||uebergang|u|[Rn] 5f¹⁴ 6d⁵ 7s²
+108|Hs|Hassium|[269]||uebergang|u|[Rn] 5f¹⁴ 6d⁶ 7s²
+109|Mt|Meitnerium|[278]||unbekannt|u|[Rn] 5f¹⁴ 6d⁷ 7s² (vorhergesagt)
+110|Ds|Darmstadtium|[281]||unbekannt|u|[Rn] 5f¹⁴ 6d⁸ 7s² (vorhergesagt)
+111|Rg|Roentgenium|[282]||unbekannt|u|[Rn] 5f¹⁴ 6d⁹ 7s² (vorhergesagt)
+112|Cn|Copernicium|[285]||uebergang|u|[Rn] 5f¹⁴ 6d¹⁰ 7s² (vorhergesagt)
+113|Nh|Nihonium|[286]||unbekannt|u|[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p¹ (vorhergesagt)
+114|Fl|Flerovium|[289]||unbekannt|u|[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p² (vorhergesagt)
+115|Mc|Moscovium|[290]||unbekannt|u|[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p³ (vorhergesagt)
+116|Lv|Livermorium|[293]||unbekannt|u|[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁴ (vorhergesagt)
+117|Ts|Tenness|[294]||unbekannt|u|[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵ (vorhergesagt)
+118|Og|Oganesson|[294]||unbekannt|u|[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁶ (vorhergesagt)
+`;
+
+const CATEGORIES = {
+  alkali: "Alkalimetall", erdalkali: "Erdalkalimetall", uebergang: "Übergangsmetall",
+  metall: "Metall (Hauptgruppe)", halbmetall: "Halbmetall", nichtmetall: "Nichtmetall",
+  halogen: "Halogen", edelgas: "Edelgas", lanthanoid: "Lanthanoid", actinoid: "Actinoid",
+  unbekannt: "Eigenschaften unbekannt"
+};
+// Farbmodus a) Stoffklassen
+const CLASSES = {
+  metall:      { name: "Metalle",                  color: "#8eaadb" },
+  halbmetall:  { name: "Halbmetalle (Halbleiter)", color: "#5cc283" },
+  nichtmetall: { name: "Nichtmetalle",             color: "#f6cc3f" },
+  unbekannt:   { name: "Eigenschaften unbekannt",  color: "#c4c4c4" }
+};
+// Farbmodus b) Perioden (Farben nach Vorlage)
+const SHELLS = ["K", "L", "M", "N", "O", "P", "Q"];
+const PERIOD_COLORS = ["#dcb27e", "#f0889c", "#5fbf63", "#f58f3a", "#62a8e6", "#f5d22e", "#bb82d4"];
+const SHELL_TEXT = ["#c46a10", "#c42a3c", "#2d8a33", "#c4560f", "#2a6fb5", "#a88a00", "#8a4aa0"];
+const STATES = { s: "fest", l: "flüssig", g: "gasförmig", u: "unbekannt" };
+const PERIOD_ENDS = [2, 10, 18, 36, 54, 86, 118];
+
+function position(z) {
+  const period = PERIOD_ENDS.findIndex(e => z <= e) + 1;
+  const start = period === 1 ? 1 : PERIOD_ENDS[period - 2] + 1;
+  const o = z - start;
+  let group = null, fRow = null, fCol = null;
+  if (period === 1) group = z === 1 ? 1 : 18;
+  else if (period <= 3) group = o < 2 ? o + 1 : o + 11;
+  else if (period <= 5) group = o + 1;
+  else {
+    if (o < 2) group = o + 1;
+    else if (o <= 16) { fRow = period === 6 ? 1 : 2; fCol = o - 2; }
+    else group = o - 17 + 4;
+  }
+  return { period, group, fRow, fCol };
+}
+
+function classOf(cat, z) {
+  if (cat === "unbekannt") return "unbekannt";
+  if (cat === "halbmetall" || z === 85) return "halbmetall";
+  if (cat === "nichtmetall" || cat === "halogen" || cat === "edelgas") return "nichtmetall";
+  return "metall";
+}
+
+const ELEMENTS = RAW.trim().split("\n").map(line => {
+  const [z, sym, name, mass, en, cat, state, config] = line.split("|");
+  const Z = Number(z);
+  return {
+    z: Z, symbol: sym, name, mass,
+    en: en === "" ? null : Number(en),
+    category: cat, cls: classOf(cat, Z), state: STATES[state], config,
+    ...position(Z)
+  };
+});
+
+// ---------- Aufbau der Tabelle ----------
+const table = document.getElementById("table");
+const tileEls = new Map();
+const fmtEn = en => en === null ? "–" : en.toFixed(2).replace(".", ",");
+const fmtEnShort = en => en === null ? "–" : en.toFixed(1).replace(".", ",");
+const fmtMassFull = m => m.replace(".", ",");
+const fmtMassShort = m => m.startsWith("[") ? m : Number(m).toFixed(1).replace(".", ",");
+
+// Alle Zellen einmal anlegen; die Position setzt layout() je nach Ansicht
+const ROMAN = { 1: "I", 2: "II", 13: "III", 14: "IV", 15: "V", 16: "VI", 17: "VII", 18: "VIII" };
+const MAIN_GROUPS = [1, 2, 13, 14, 15, 16, 17, 18];
+const cells = [];
+function cell(el, kind, info = {}) {
+  table.appendChild(el);
+  cells.push({ el, kind, ...info });
+}
+
+// Hauptgruppen (römisch) und Nebengruppen (Nummern)
+for (let g = 1; g <= 18; g++) {
+  const d = document.createElement("div");
+  if (ROMAN[g]) {
+    d.className = "glabel";
+    d.textContent = ROMAN[g];
+    d.title = `${ROMAN[g]}. Hauptgruppe`;
+  } else {
+    d.className = "glabel neben";
+    d.textContent = g;
+    d.title = `Nebengruppe (Gruppe ${g})`;
+  }
+  cell(d, "glabel", { group: g });
+}
+// Perioden links, Schalen rechts
+for (let p = 1; p <= 7; p++) {
+  const l = document.createElement("div");
+  l.className = "plabel"; l.textContent = `${p}. Periode`;
+  cell(l, "plabel", { row: p + 1 });
+  const r = document.createElement("div");
+  r.className = "slabel"; r.textContent = `${SHELLS[p - 1]}-Schale`;
+  r.style.color = SHELL_TEXT[p - 1];
+  cell(r, "slabel", { row: p + 1 });
+}
+
+// Schlüssel-Kachel
+const KEY_HTML = `
+  <div class="keytile"><div class="top"><span>26</span><span>1,8</span></div><div class="sym">Fe</div><div class="mass">55,8</div></div>
+  <div class="keytext"><b>oben links:</b> Ordnungszahl<br><b>oben rechts:</b> Elektronegativität (Pauling)<br><b>Mitte:</b> Elementsymbol<br><b>unten:</b> relative Atommasse</div>
+  <div class="keytext keygroups"><b>Römische Zahlen (I–VIII):</b> Hauptgruppen<br><b>Arabische Zahlen (3–12):</b> Nebengruppen</div>`;
+const key = document.createElement("div");
+key.className = "keybox";
+key.innerHTML = KEY_HTML;
+cell(key, "key");
+document.getElementById("mainKey").innerHTML = KEY_HTML;
+
+[["57–71", "Lanthanoide", 7], ["89–103", "Actinoide", 8]].forEach(([range, label, row]) => {
+  const d = document.createElement("div");
+  d.className = "placeholder";
+  d.innerHTML = `${range}<br>${label}`;
+  cell(d, "ph", { row });
+});
+
+const spacer = document.createElement("div");
+spacer.className = "spacer";
+cell(spacer, "spacer");
+[["Lanthanoide", 10], ["Actinoide", 11]].forEach(([label, row]) => {
+  const d = document.createElement("div");
+  d.className = "frow-label"; d.textContent = label;
+  cell(d, "flabel", { row });
+});
+
+ELEMENTS.forEach(e => {
+  const t = document.createElement("div");
+  t.className = "el";
+  t.tabIndex = 0;
+  t.setAttribute("role", "button");
+  t.setAttribute("aria-label", `${e.name}, ${e.symbol}, Ordnungszahl ${e.z}`);
+  t.dataset.z = e.z;
+  t.innerHTML = `
+    <div class="top"><span class="z">${e.z}</span><span class="en">${fmtEnShort(e.en)}</span></div>
+    <div class="sym">${e.symbol}</div>
+    <div class="mass">${fmtMassShort(e.mass)}</div>`;
+  cell(t, "el", { e });
+  tileEls.set(e.z, t);
+});
+
+// ---------- Ansicht (ein-/ausklappen) ----------
+// "full" = vollständig, "hn" = Haupt- und Nebengruppen, "main" = nur Hauptgruppen
+let view = "full";
+const shown = new Set();
+
+function layout() {
+  const main = view === "main";
+  const nCols = main ? 8 : 18;
+  table.style.gridTemplateColumns = `84px repeat(${nCols}, var(--tile)) 76px`;
+  const colOfGroup = g => main ? MAIN_GROUPS.indexOf(g) + 2 : g + 1;
+  const showF = view === "full";
+  shown.clear();
+  cells.forEach(c => {
+    let show = true, col, row;
+    switch (c.kind) {
+      case "glabel": show = !main || !!ROMAN[c.group]; col = colOfGroup(c.group); row = ROMAN[c.group] ? 1 : 4; break;
+      case "plabel": col = 1; row = c.row; break;
+      case "slabel": col = nCols + 2; row = c.row; break;
+      case "key":    show = !main; col = "4 / span 10"; row = "2 / span 2"; break;
+      case "ph":     show = !main; col = 4; row = c.row; break;
+      case "spacer": show = showF; col = "1 / -1"; row = 9; break;
+      case "flabel": show = showF; col = "1 / span 3"; row = c.row; break;
+      case "el": {
+        const e = c.e;
+        if (e.fRow) { show = showF; col = e.fCol + 4; row = 9 + e.fRow; }
+        else { show = !main || !!ROMAN[e.group]; col = colOfGroup(e.group); row = e.period + 1; }
+        if (show) shown.add(e.z);
+      }
+    }
+    c.el.style.display = show ? "" : "none";
+    if (show) { c.el.style.gridColumn = col; c.el.style.gridRow = row; }
+  });
+  document.getElementById("mainKey").style.display = main ? "flex" : "none";
+  document.querySelectorAll("#viewToggle button").forEach(b =>
+    b.classList.toggle("active", b.dataset.view === view));
+}
+
+// ---------- Farbgebung ----------
+let colorMode = "mnh";   // "mnh" = Metalle/Nichtmetalle/Halbmetalle, "per" = Perioden
+let activeKey = null;
+
+// Schale, die aufgefüllt wird (0 = K … 6 = Q):
+// Hauptgruppen: Periode n → n-te Schale; Nebengruppen (d-Block): eine Schale tiefer (n−1);
+// Lanthanoide/Actinoide (f-Block): zwei Schalen tiefer (n−2)
+const shellIdx = e => e.fRow ? e.period - 3 : (e.group >= 3 && e.group <= 12 ? e.period - 2 : e.period - 1);
+const keyOf = e => colorMode === "mnh" ? e.cls : "s" + shellIdx(e);
+const colorOf = e => colorMode === "mnh" ? CLASSES[e.cls].color : PERIOD_COLORS[shellIdx(e)];
+
+function applyColors() {
+  ELEMENTS.forEach(e => { tileEls.get(e.z).style.background = colorOf(e); });
+  renderLegend();
+}
+
+// ---------- Legende ----------
+const legend = document.getElementById("legend");
+const legendTitle = document.getElementById("legendTitle");
+
+function renderLegend() {
+  let items;
+  if (colorMode === "mnh") {
+    legendTitle.textContent = "Metalle, Nichtmetalle und Halbmetalle";
+    items = Object.entries(CLASSES).map(([k, c]) => [k, c.name, c.color]);
+  } else {
+    legendTitle.textContent = "Schale, die aufgefüllt wird";
+    items = PERIOD_COLORS.map((c, i) => ["s" + i, `${SHELLS[i]}-Schale`, c]);
+  }
+  legend.innerHTML = `<div class="legend-items">${
+    items.map(([k, label, color]) =>
+      `<button type="button" class="legend-item${activeKey === k ? " active" : ""}" data-key="${k}" aria-pressed="${activeKey === k}">
+         <span class="sw" style="background:${color}"></span>${label}</button>`).join("")
+  }</div><div class="legend-hint">Klicke auf einen Eintrag, um die zugehörigen Elemente hervorzuheben; erneuter Klick hebt die Hervorhebung auf.</div>`;
+  legend.querySelectorAll(".legend-item").forEach(b => b.addEventListener("click", () => {
+    activeKey = activeKey === b.dataset.key ? null : b.dataset.key;
+    renderLegend();
+    updateHighlight();
+  }));
+}
+
+// ---------- Suche & Hervorhebung ----------
+const searchInput = document.getElementById("search");
+const hitsEl = document.getElementById("hits");
+
+function matches(e, q) {
+  if (!q) return true;
+  if (/^\d+$/.test(q)) return e.z === Number(q);
+  const ql = q.toLowerCase();
+  return e.symbol.toLowerCase() === ql || e.name.toLowerCase().includes(ql) || e.symbol.toLowerCase().startsWith(ql);
+}
+const isVisible = (e, q) => shown.has(e.z) && (!activeKey || keyOf(e) === activeKey) && matches(e, q);
+
+function updateHighlight() {
+  const q = searchInput.value.trim();
+  let count = 0;
+  ELEMENTS.forEach(e => {
+    const t = tileEls.get(e.z);
+    const visible = isVisible(e, q);
+    t.classList.toggle("dim", shown.has(e.z) && !visible);
+    t.classList.toggle("hit", !!q && visible);
+    if (q && visible) count++;
+  });
+  hitsEl.textContent = q ? (count === 1 ? "1 Treffer" : `${count} Treffer`) : "";
+}
+searchInput.addEventListener("input", updateHighlight);
+searchInput.addEventListener("keydown", ev => {
+  if (ev.key === "Enter") {
+    const first = ELEMENTS.find(e => isVisible(e, searchInput.value.trim()));
+    if (first) openModal(first);
+  }
+});
+
+// ---------- Umschalter ----------
+const btnMnh = document.getElementById("modeMnh"), btnPer = document.getElementById("modePer");
+function setMode(m) {
+  colorMode = m;
+  activeKey = null;
+  btnMnh.classList.toggle("active", m === "mnh");
+  btnPer.classList.toggle("active", m === "per");
+  applyColors();
+  updateHighlight();
+}
+btnMnh.addEventListener("click", () => setMode("mnh"));
+btnPer.addEventListener("click", () => setMode("per"));
+
+// ---------- Tooltip ----------
+const tooltip = document.getElementById("tooltip");
+table.addEventListener("mouseover", ev => {
+  const t = ev.target.closest(".el");
+  if (!t) return;
+  tooltip.textContent = ELEMENTS[t.dataset.z - 1].name;
+  tooltip.classList.add("show");
+});
+table.addEventListener("mousemove", ev => {
+  if (!tooltip.classList.contains("show")) return;
+  const x = Math.min(ev.clientX + 14, window.innerWidth - tooltip.offsetWidth - 8);
+  tooltip.style.left = x + "px";
+  tooltip.style.top = (ev.clientY + 18) + "px";
+});
+table.addEventListener("mouseout", ev => {
+  const t = ev.target.closest(".el");
+  if (t && !t.contains(ev.relatedTarget)) tooltip.classList.remove("show");
+});
+
+// ---------- Erweiterte Daten ----------
+// Format: Z|Schmelzpunkt|Siedepunkt|Dichte|Oxidationszahlen|Atomradius|1. Ionisierungsenergie|Kristallgitter|Vorkommen|Halbwertszeit|Entdeckungsjahr|Entdecker|Land|Beschreibung
+const EXTRA_RAW = `
+1|−259,16|−252,88|0,0899 g/l|+1, −1|25|13,598|hexagonal|n||1766|Henry Cavendish|England|Der Name bedeutet „Wassererzeuger“ (griech. hydor = Wasser, genes = erzeugend), denn bei seiner Verbrennung entsteht Wasser. Wasserstoff ist das häufigste Element im Universum und das leichteste aller Gase. Er wird für die Ammoniaksynthese, in Raffinerien, in Brennstoffzellen und als Raketentreibstoff verwendet.
+2|−272,2 (nur unter Druck)|−268,93|0,1785 g/l|–||24,587|hdp|n||1868|Pierre Janssen, Norman Lockyer|Frankreich, England|Der Name kommt von griech. helios (Sonne), weil Helium zuerst im Spektrum der Sonne nachgewiesen wurde. Das Edelgas ist das zweithäufigste Element im Universum und extrem reaktionsträge. Es dient als Ballongas, als Kühlmittel für supraleitende Magnete (z. B. im MRT), als Schutzgas und in Atemgasen für Taucher.
+3|180,5|1342|0,534|+1|145|5,392|krz|n||1817|Johan August Arfwedson|Schweden|Der Name kommt von griech. lithos (Stein), da es in einem Mineral entdeckt wurde. Lithium ist das leichteste Metall und so weich, dass man es mit dem Messer schneiden kann. Es wird vor allem in Lithium-Ionen-Akkus, Schmierfetten, Legierungen und Medikamenten eingesetzt.
+4|1287|2470|1,85|+2|105|9,323|hdp|n||1798|Louis-Nicolas Vauquelin|Frankreich|Benannt nach dem Mineral Beryll, zu dem auch Smaragd und Aquamarin gehören. Beryllium ist ein leichtes, hartes und giftiges Metall. Es wird in Kupfer-Beryllium-Legierungen, für Fenster von Röntgenröhren sowie in der Luft- und Raumfahrt verwendet.
+5|2076|3927|2,46|+3|85|8,298|rhomboedrisch|n||1808|Joseph Louis Gay-Lussac, Louis Jacques Thénard, Humphry Davy|Frankreich, England|Der Name leitet sich vom Mineral Borax ab (arab./pers. buraq). Bor ist ein sehr hartes Halbmetall. Es wird für Borosilikatglas (z. B. Laborglas), in Waschmitteln, in Neodym-Eisen-Bor-Magneten und als Neutronenabsorber in Kernreaktoren genutzt.
+6|sublimiert bei ca. 3642|–|2,26 (Graphit)|−4, +2, +4|70|11,260|hexagonal (Graphit)|n||Altertum|unbekannt|–|Der Name kommt von lat. carbo (Kohle). Kohlenstoff ist die Grundlage aller organischen Verbindungen und damit des Lebens; er kommt unter anderem als Graphit und Diamant vor. Verwendet wird er als Brennstoff, bei der Stahlherstellung, für Kohlenstofffasern, in Bleistiften und als Schmuckstein.
+7|−210,0|−195,8|1,251 g/l|−3, +3, +5|65|14,534|hexagonal|n||1772|Daniel Rutherford|Schottland|Der deutsche Name beschreibt, dass das Gas Flammen „erstickt“; das Symbol N stammt von nitrogenium (Salpeterbildner). Stickstoff macht 78 % der Luft aus. Er wird zur Herstellung von Ammoniak und Düngemitteln, als Schutzgas und in flüssiger Form als Kühlmittel verwendet.
+8|−218,8|−183,0|1,429 g/l|−2|60|13,618|kubisch|n||1771/1774|Carl Wilhelm Scheele, Joseph Priestley|Schweden, England|Der Name bedeutet „Säurebildner“, weil Lavoisier annahm, alle Säuren enthielten Sauerstoff. Sauerstoff ist das häufigste Element der Erdhülle und macht 21 % der Luft aus. Er ist lebensnotwendig für die Atmung und wird in der Medizin, bei der Stahlerzeugung und beim Schweißen gebraucht.
+9|−219,6|−188,1|1,696 g/l|−1|50|17,423|kubisch|n||1886|Henri Moissan|Frankreich|Der Name geht auf das Mineral Flussspat zurück, das als Flussmittel beim Schmelzen von Erzen diente (lat. fluere = fließen). Fluor ist das reaktionsfreudigste aller Elemente. Fluoride stecken in Zahnpasta; außerdem wird Fluor für Teflon, Kältemittel und die Anreicherung von Uran gebraucht.
+10|−248,6|−246,0|0,900 g/l|–||21,565|kfz|n||1898|William Ramsay, Morris Travers|England|Der Name kommt von griech. neos (neu). Das Edelgas leuchtet in Gasentladungsröhren kräftig rot-orange. Es wird für Leuchtreklame, in Helium-Neon-Lasern und als Kühlmittel verwendet.
+11|97,8|883|0,971|+1|180|5,139|krz|n||1807|Humphry Davy|England|Das Symbol Na kommt von lat. natrium (nach dem Mineral Natron). Natrium ist ein weiches, sehr reaktionsfreudiges Alkalimetall, das heftig mit Wasser reagiert. Seine wichtigste Verbindung ist Kochsalz; das Metall wird in Natriumdampflampen und als Kühlmittel in Reaktoren genutzt.
+12|650|1090|1,738|+2|150|7,646|hdp|n||1808|Humphry Davy|England|Benannt nach der Landschaft Magnesia in Griechenland. Das Leichtmetall verbrennt mit grellweißer Flamme. Es wird für leichte Legierungen im Fahrzeugbau, im Feuerwerk und als Nahrungsergänzung verwendet; im Chlorophyll der Pflanzen ist es das Zentralatom.
+13|660,3|2519|2,70|+3|125|5,986|kfz|n||1825|Hans Christian Ørsted|Dänemark|Der Name kommt von lat. alumen (Alaun). Aluminium ist das häufigste Metall der Erdhülle und durch eine dünne Oxidschicht vor Korrosion geschützt. Es wird für Verpackungen, im Fahrzeug- und Flugzeugbau, für Fensterrahmen und elektrische Leitungen verwendet.
+14|1414|3265|2,33|−4, +4|110|8,152|Diamantstruktur|n||1824|Jöns Jakob Berzelius|Schweden|Der Name kommt von lat. silex (Kieselstein). Silicium ist das zweithäufigste Element der Erdhülle und kommt vor allem in Quarz und Silikaten vor. Als Halbleiter ist es die Grundlage von Computerchips und Solarzellen; außerdem wird es für Glas, Beton und Silikone gebraucht.
+15|44,2 (weiß)|280,5 (weiß)|1,82 (weiß)|−3, +3, +5|100|10,487|kubisch (weiß)|n||1669|Hennig Brand|Deutschland|Der Name bedeutet „Lichtträger“ (griech. phosphoros), weil weißer Phosphor im Dunkeln leuchtet. Phosphor ist Bestandteil von DNA, Knochen und Zähnen. Er wird vor allem für Düngemittel, Streichhölzer (roter Phosphor) und Lebensmittelzusätze verwendet.
+16|115,2|444,6|2,07|−2, +4, +6|100|10,360|orthorhombisch|n||Altertum|unbekannt|–|Der Name kommt von lat. sulpur. Schwefel ist ein gelber, spröder Feststoff, der schon im Altertum bekannt war. Er wird vor allem zur Herstellung von Schwefelsäure, zum Vulkanisieren von Kautschuk, für Schwarzpulver und im Pflanzenschutz verwendet.
+17|−101,5|−34,0|3,214 g/l|−1, +1, +3, +5, +7|100|12,968|orthorhombisch|n||1774|Carl Wilhelm Scheele|Schweden|Der Name kommt von griech. chloros (gelbgrün), nach der Farbe des giftigen Gases. Chlor ist ein Halogen und kommt in der Natur vor allem als Kochsalz vor. Es wird zur Desinfektion von Trinkwasser, für PVC, Bleichmittel und Salzsäure verwendet.
+18|−189,3|−185,8|1,784 g/l|–||15,760|kfz|n||1894|Lord Rayleigh, William Ramsay|England|Der Name kommt von griech. argos (träge), weil Argon kaum reagiert. Es ist mit 0,93 % das häufigste Edelgas der Luft. Argon dient als Schutzgas beim Schweißen und als Füllgas für Glühlampen und Isolierglasfenster.
+19|63,5|759|0,862|+1|220|4,341|krz|n||1807|Humphry Davy|England|Das Symbol K kommt von kalium (arab. al-qalja = Pflanzenasche). Kalium ist ein sehr reaktionsfreudiges Alkalimetall. Kalisalze sind wichtige Düngemittel; im Körper ist Kalium für Nerven und Muskeln unentbehrlich.
+20|842|1484|1,55|+2|180|6,113|kfz|n||1808|Humphry Davy|England|Der Name kommt von lat. calx (Kalk). Calcium ist ein Erdalkalimetall und Hauptbestandteil von Knochen und Zähnen. Seine Verbindungen werden als Baustoffe (Kalk, Zement, Gips) verwendet; das Metall dient als Reduktionsmittel.
+21|1541|2836|2,99|+3|160|6,561|hdp|n||1879|Lars Fredrik Nilson|Schweden|Benannt nach Skandinavien (lat. Scandia). Mendelejew hatte das Element als „Eka-Bor“ vorhergesagt. Scandium wird in Aluminium-Scandium-Legierungen (z. B. für Sportgeräte) und in Hochleistungslampen eingesetzt.
+22|1668|3287|4,51|+2, +3, +4|140|6,828|hdp|n||1791|William Gregor|England|Benannt nach den Titanen der griechischen Mythologie. Titan ist leicht, sehr fest und korrosionsbeständig. Es wird in der Luft- und Raumfahrt und für Implantate verwendet; Titandioxid ist das wichtigste weiße Pigment.
+23|1910|3407|6,0|+2, +3, +4, +5|135|6,746|krz|n||1801/1830|Andrés Manuel del Río, Nils Gabriel Sefström|Mexiko, Schweden|Benannt nach Vanadis, einem Beinamen der nordischen Göttin Freyja, wegen seiner vielfarbigen Verbindungen. Vanadium veredelt Stahl (z. B. für Werkzeuge). Vanadiumpentoxid dient als Katalysator bei der Schwefelsäureherstellung.
+24|1907|2671|7,19|+2, +3, +6|140|6,767|krz|n||1797|Louis-Nicolas Vauquelin|Frankreich|Der Name kommt von griech. chroma (Farbe), weil seine Verbindungen sehr farbig sind. Chrom ist ein hartes, glänzendes Metall. Es wird zum Verchromen, für Edelstahl und für Pigmente verwendet.
+25|1246|2061|7,21|+2, +4, +7|140|7,434|kubisch|n||1774|Johan Gottlieb Gahn|Schweden|Der Name leitet sich von magnesia nigra ab, einer alten Bezeichnung für Braunstein. Mangan ist ein hartes, sprödes Metall. Es wird vor allem in der Stahlherstellung und in Batterien (Braunstein) verwendet und ist ein Spurenelement.
+26|1538|2861|7,874|+2, +3|140|7,902|krz|n||Altertum|unbekannt|–|Das Symbol Fe kommt von lat. ferrum. Eisen ist bezogen auf die ganze Erde das häufigste Element, da der Erdkern größtenteils daraus besteht. Als Stahl ist es der wichtigste Werkstoff in Bau und Technik; im Hämoglobin transportiert es Sauerstoff im Blut.
+27|1495|2927|8,90|+2, +3|135|7,881|hdp|n||1735|Georg Brandt|Schweden|Der Name kommt von „Kobold“: Bergleute glaubten, das Erz sei verhext, weil es kein Kupfer lieferte. Cobalt wird für Legierungen, in Lithium-Ionen-Akkus und als blaues Pigment (Kobaltblau) verwendet. Es ist Bestandteil von Vitamin B12.
+28|1455|2913|8,908|+2|135|7,640|kfz|n||1751|Axel Fredrik Cronstedt|Schweden|Der Name stammt von „Kupfernickel“; das Erz sah wie Kupfererz aus, lieferte aber kein Kupfer („Nickel“ = Kobold). Nickel wird für Edelstahl, Münzen, Akkus und galvanische Überzüge verwendet.
+29|1084,6|2562|8,96|+1, +2|135|7,726|kfz|n||Altertum|unbekannt|–|Der Name kommt von lat. cuprum, nach der Insel Zypern, wo im Altertum Kupfer abgebaut wurde. Kupfer leitet Strom und Wärme hervorragend. Es wird für Kabel, Rohre, Münzen und in Legierungen wie Bronze und Messing verwendet.
+30|419,5|907|7,14|+2|135|9,394|hdp|n||Altertum|unbekannt (in Europa 1746 durch Andreas Sigismund Marggraf isoliert)|–|Der Name geht vermutlich auf „Zinken“ zurück, die zackige Form, in der das Metall beim Schmelzen erstarrt. Die Zink-Kupfer-Legierung Messing war schon im Altertum bekannt. Zink wird vor allem zum Verzinken von Stahl, in Legierungen und Batterien sowie als Zinkoxid (Pigment, Salben) verwendet und ist ein wichtiges Spurenelement.
+31|29,8|2204|5,91|+3|130|5,999|orthorhombisch|n||1875|Paul-Émile Lecoq de Boisbaudran|Frankreich|Benannt nach Gallien (lat. Gallia), dem alten Namen Frankreichs. Gallium schmilzt schon in der Hand und wurde von Mendelejew als „Eka-Aluminium“ vorhergesagt. Es wird in Halbleitern wie Galliumarsenid und Galliumnitrid (blaue LEDs) verwendet.
+32|938,3|2833|5,32|+2, +4|125|7,899|Diamantstruktur|n||1886|Clemens Winkler|Deutschland|Benannt nach Deutschland (lat. Germania). Das Halbmetall war von Mendelejew als „Eka-Silicium“ vorhergesagt worden. Es wird für Glasfasern, Infrarotoptik und Halbleiterbauteile verwendet.
+33|817 (unter Druck)|sublimiert bei 615|5,73|−3, +3, +5|115|9,789|rhomboedrisch|n||um 1250|Albertus Magnus|Deutschland|Der Name kommt von griech. arsenikon, der Bezeichnung für das gelbe Mineral Auripigment. Arsen ist ein giftiges Halbmetall. Heute wird es vor allem für Halbleiter (Galliumarsenid) verwendet; früher diente es als Gift und Holzschutzmittel.
+34|221|685|4,81|−2, +4, +6|115|9,752|hexagonal|n||1817|Jöns Jakob Berzelius|Schweden|Der Name kommt von griech. selene (Mond), als Gegenstück zum Tellur (lat. tellus = Erde). Selen ist ein Spurenelement. Es wird zum Färben und Entfärben von Glas, in Fotozellen und als Nahrungsergänzung verwendet.
+35|−7,2|58,8|3,12|−1, +1, +5|115|11,814|orthorhombisch|n||1826|Antoine-Jérôme Balard|Frankreich|Der Name kommt von griech. bromos (Gestank), wegen des stechenden Geruchs. Brom ist neben Quecksilber das einzige bei Raumtemperatur flüssige Element. Es wird für Flammschutzmittel und Desinfektionsmittel verwendet, früher auch in der Fotografie.
+36|−157,4|−153,4|3,749 g/l|+2||14,000|kfz|n||1898|William Ramsay, Morris Travers|England|Der Name kommt von griech. kryptos (verborgen). Krypton ist ein seltenes Edelgas der Luft. Es wird als Füllgas für Lampen und Isolierglasfenster sowie in Lasern verwendet.
+37|39,3|688|1,53|+1|235|4,177|krz|n||1861|Robert Bunsen, Gustav Kirchhoff|Deutschland|Der Name kommt von lat. rubidus (dunkelrot), nach seinen roten Spektrallinien. Rubidium war eines der ersten Elemente, die mit der Spektralanalyse entdeckt wurden. Es wird in Atomuhren, Spezialgläsern und in der Forschung verwendet.
+38|777|1382|2,64|+2|200|5,695|kfz|n||1790|Adair Crawford|Schottland|Benannt nach dem Ort Strontian in Schottland. Strontiumsalze färben Flammen kräftig rot und werden daher im Feuerwerk verwendet. Außerdem wird Strontium für Ferritmagnete eingesetzt.
+39|1526|3336|4,47|+3|180|6,217|hdp|n||1794|Johan Gadolin|Finnland|Benannt nach dem schwedischen Ort Ytterby, nach dem auch Ytterbium, Terbium und Erbium heißen. Yttrium wird in Leuchtstoffen (LEDs, Bildschirme), in YAG-Lasern und in Hochtemperatur-Supraleitern verwendet.
+40|1855|4409|6,51|+4|155|6,634|hdp|n||1789|Martin Heinrich Klaproth|Deutschland|Der Name geht über das Mineral Zirkon auf pers. zargun (goldfarben) zurück. Zirconium ist sehr korrosionsbeständig. Es wird für Hüllrohre von Kernbrennstäben, für Keramik (Zahnersatz) und als Schmuckstein Zirkonia verwendet.
+41|2477|4744|8,57|+5|145|6,759|krz|n||1801|Charles Hatchett|England|Benannt nach Niobe, der Tochter des Tantalus aus der griechischen Mythologie, weil es dem Tantal sehr ähnlich ist. Niob wird in hochfesten Stählen und in supraleitenden Magneten (z. B. für MRT und Teilchenbeschleuniger) verwendet.
+42|2623|4639|10,28|+4, +6|145|7,092|krz|n||1778|Carl Wilhelm Scheele|Schweden|Der Name kommt von griech. molybdos (Blei), weil Molybdänglanz mit Bleiglanz verwechselt wurde. Molybdän wird für hochfeste Stähle, Katalysatoren und Schmiermittel verwendet und ist ein Spurenelement.
+43|2157|4265|11,5|+4, +7|135|7,28|hdp|s|4,2 Mio. Jahre (Tc-97)|1937|Carlo Perrier, Emilio Segrè|Italien|Der Name kommt von griech. technetos (künstlich), denn Technetium war das erste künstlich hergestellte Element. Alle Isotope sind radioaktiv. Tc-99m ist das wichtigste Radionuklid der Nuklearmedizin (Szintigrafie).
+44|2334|4150|12,37|+3, +4|130|7,361|hdp|n||1844|Karl Ernst Claus|Russland|Benannt nach Ruthenia, einem lateinischen Namen für Russland. Ruthenium gehört zu den Platinmetallen. Es wird für elektrische Kontakte, Katalysatoren und Festplatten verwendet.
+45|1964|3695|12,41|+3|135|7,459|kfz|n||1803|William Hyde Wollaston|England|Der Name kommt von griech. rhodon (Rose), wegen der rosafarbenen Salze. Rhodium ist eines der seltensten und teuersten Edelmetalle. Es wird vor allem in Abgaskatalysatoren und als glänzender Überzug für Schmuck verwendet.
+46|1554,9|2963|12,02|+2, +4|140|8,337|kfz|n||1803|William Hyde Wollaston|England|Benannt nach dem kurz zuvor entdeckten Asteroiden Pallas. Palladium ist ein Platinmetall, das große Mengen Wasserstoff aufnehmen kann. Es wird in Abgaskatalysatoren, Zahnlegierungen und in der Elektronik verwendet.
+47|961,8|2162|10,49|+1|160|7,576|kfz|n||Altertum|unbekannt|–|Das Symbol Ag kommt von lat. argentum. Silber leitet von allen Metallen Strom und Wärme am besten. Es wird für Schmuck, Münzen, Spiegel, in der Elektronik und früher vor allem in der Fotografie verwendet.
+48|321,1|767|8,65|+2|155|8,994|hdp|n||1817|Friedrich Stromeyer|Deutschland|Der Name kommt von griech. kadmeia, einer alten Bezeichnung für Zinkerz, in dem Cadmium als Begleiter vorkommt. Das giftige Schwermetall wurde für Nickel-Cadmium-Akkus und Pigmente verwendet und dient in Steuerstäben von Kernreaktoren.
+49|156,6|2072|7,31|+3|155|5,786|tetragonal|n||1863|Ferdinand Reich, Theodor Richter|Deutschland|Benannt nach der indigoblauen Linie in seinem Spektrum. Indium ist ein sehr weiches Metall. Als Indiumzinnoxid (ITO) ist es unverzichtbar für Touchscreens und Flachbildschirme.
+50|231,9|2602|7,29|+2, +4|145|7,344|tetragonal|n||Altertum|unbekannt|–|Das Symbol Sn kommt von lat. stannum. Zinn wird seit der Bronzezeit genutzt, denn Bronze ist eine Kupfer-Zinn-Legierung. Heute wird es vor allem für Lote, Weißblech (Konservendosen) und Zinngeschirr verwendet.
+51|630,6|1587|6,69|−3, +3, +5|145|8,608|rhomboedrisch|n||Altertum|unbekannt|–|Das Symbol Sb kommt von lat. stibium, dem antiken Namen des Minerals Grauspießglanz, das als Augenschminke diente. Antimon ist ein Halbmetall. Es wird in Flammschutzmitteln, Hartblei für Akkus und in Halbleitern verwendet.
+52|449,5|988|6,24|−2, +4, +6|140|9,010|hexagonal|n||1782|Franz-Joseph Müller von Reichenstein|Österreich|Der Name kommt von lat. tellus (Erde). Tellur ist ein seltenes Halbmetall. Es wird für Dünnschicht-Solarzellen (Cadmiumtellurid), Legierungen und thermoelektrische Bauteile verwendet.
+53|113,7|184,3|4,93|−1, +1, +5, +7|140|10,451|orthorhombisch|n||1811|Bernard Courtois|Frankreich|Der Name kommt von griech. iodes (veilchenfarben), nach seinem violetten Dampf. Iod ist für die Schilddrüse lebenswichtig und wird deshalb dem Speisesalz zugesetzt. Es wird außerdem zur Desinfektion und in Röntgenkontrastmitteln verwendet.
+54|−111,8|−108,1|5,894 g/l|+2, +4, +6||12,130|kfz|n||1898|William Ramsay, Morris Travers|England|Der Name kommt von griech. xenos (fremd). Xenon ist ein sehr seltenes Edelgas, das trotzdem einige Verbindungen bildet. Es wird für Xenonscheinwerfer, als Narkosegas und in Ionenantrieben von Raumsonden verwendet.
+55|28,4|671|1,93|+1|260|3,894|krz|n||1860|Robert Bunsen, Gustav Kirchhoff|Deutschland|Der Name kommt von lat. caesius (himmelblau), nach seinen blauen Spektrallinien. Caesium ist das reaktionsfreudigste stabile Metall. Caesium-Atomuhren definieren die Sekunde.
+56|727|1897|3,62|+2|215|5,212|krz|n||1774/1808|Carl Wilhelm Scheele, Humphry Davy|Schweden, England|Der Name kommt von griech. barys (schwer), nach dem Mineral Schwerspat. Bariumsulfat wird als Röntgenkontrastmittel verwendet, Bariumsalze geben dem Feuerwerk eine grüne Farbe.
+57|920|3464|6,15|+3|195|5,577|hexagonal|n||1839|Carl Gustav Mosander|Schweden|Der Name kommt von griech. lanthanein (verborgen sein), weil es lange im Cer-Erz „verborgen“ war. Lanthan ist Namensgeber der Lanthanoide. Es wird für hochbrechende Kameralinsen, Nickel-Metallhydrid-Akkus und Katalysatoren verwendet.
+58|795|3443|6,77|+3, +4|185|5,539|kfz|n||1803|Jöns Jakob Berzelius, Wilhelm Hisinger, Martin Heinrich Klaproth|Schweden, Deutschland|Benannt nach dem Zwergplaneten Ceres. Cer ist das häufigste Metall der Seltenen Erden. Es wird für Zündsteine (Cer-Eisen-Legierung), Abgaskatalysatoren und zum Polieren von Glas verwendet.
+59|935|3520|6,77|+3|185|5,473|hexagonal|n||1885|Carl Auer von Welsbach|Österreich|Der Name kommt von griech. prasios didymos (grüner Zwilling), wegen seiner grünen Salze. Praseodym wird in Hochleistungsmagneten, zum Gelbfärben von Glas und in Schweißerschutzbrillen verwendet.
+60|1024|3074|7,01|+3|185|5,525|hexagonal|n||1885|Carl Auer von Welsbach|Österreich|Der Name kommt von griech. neos didymos (neuer Zwilling). Neodym ist vor allem für die stärksten Dauermagnete bekannt (Neodym-Eisen-Bor), die in Elektromotoren, Windkraftanlagen und Kopfhörern stecken. Es wird auch in Lasern verwendet.
+61|1042|3000|7,26|+3|185|5,582|hexagonal|s|17,7 Jahre (Pm-145)|1945|Jacob A. Marinsky, Lawrence E. Glendenin, Charles D. Coryell|USA|Benannt nach Prometheus, der in der griechischen Sage den Menschen das Feuer brachte. Promethium ist radioaktiv und kommt in der Natur nur in winzigen Spuren vor. Es wurde für Leuchtfarben und kleine Atombatterien verwendet.
+62|1072|1794|7,52|+2, +3|185|5,644|rhomboedrisch|n||1879|Paul-Émile Lecoq de Boisbaudran|Frankreich|Benannt nach dem Mineral Samarskit, das nach dem russischen Bergbeamten Samarski-Bychowez benannt ist. Samarium wird in Samarium-Cobalt-Magneten und in der Krebstherapie verwendet.
+63|822|1529|5,24|+2, +3|185|5,670|krz|n||1901|Eugène-Anatole Demarçay|Frankreich|Benannt nach dem Kontinent Europa. Europiumverbindungen leuchten unter UV-Licht rot oder blau. Sie werden in Leuchtstoffen und als Fälschungsschutz in Euro-Banknoten verwendet.
+64|1312|3273|7,90|+3|180|6,150|hdp|n||1880|Jean Charles Galissard de Marignac|Schweiz|Benannt nach dem finnischen Chemiker Johan Gadolin. Gadolinium ist stark magnetisch. Seine Verbindungen werden als Kontrastmittel bei der Magnetresonanztomografie (MRT) und als Neutronenabsorber verwendet.
+65|1356|3230|8,23|+3, +4|175|5,864|hdp|n||1843|Carl Gustav Mosander|Schweden|Benannt nach dem schwedischen Ort Ytterby. Terbium wird in grünen Leuchtstoffen, in Magneten und in magnetostriktiven Werkstoffen (Terfenol-D) verwendet.
+66|1407|2567|8,55|+3|175|5,939|hdp|n||1886|Paul-Émile Lecoq de Boisbaudran|Frankreich|Der Name kommt von griech. dysprositos (schwer zugänglich), weil die Abtrennung sehr mühsam war. Dysprosium macht Neodym-Magnete hitzebeständiger und wird in Leuchtstoffen verwendet.
+67|1461|2720|8,80|+3|175|6,022|hdp|n||1878|Marc Delafontaine, Jacques-Louis Soret, Per Teodor Cleve|Schweiz, Schweden|Benannt nach Holmia, dem lateinischen Namen von Stockholm. Holmium hat das höchste magnetische Moment aller Elemente. Es wird in medizinischen Lasern und in Polschuhen starker Magnete verwendet.
+68|1529|2868|9,07|+3|175|6,108|hdp|n||1843|Carl Gustav Mosander|Schweden|Benannt nach dem schwedischen Ort Ytterby. Erbium verstärkt Lichtsignale in Glasfaserkabeln. Es wird außerdem zum Rosafärben von Glas und in Lasern verwendet.
+69|1545|1950|9,32|+3|175|6,184|hdp|n||1879|Per Teodor Cleve|Schweden|Benannt nach Thule, dem sagenhaften nördlichsten Land. Thulium ist eines der seltensten Lanthanoide. Es wird in tragbaren Röntgengeräten und in Lasern verwendet.
+70|824|1196|6,90|+2, +3|175|6,254|kfz|n||1878|Jean Charles Galissard de Marignac|Schweiz|Benannt nach dem schwedischen Ort Ytterby. Ytterbium wird in besonders genauen Atomuhren, in Lasern und zur Veredelung von Stahl verwendet.
+71|1652|3402|9,84|+3|175|5,426|hdp|n||1907|Georges Urbain, Carl Auer von Welsbach|Frankreich, Österreich|Benannt nach Lutetia, dem lateinischen Namen von Paris. Lutetium ist das schwerste Lanthanoid. Es wird in Katalysatoren, in Detektoren für die PET und als Lu-177 in der Krebstherapie verwendet.
+72|2233|4603|13,31|+4|155|6,825|hdp|n||1923|Dirk Coster, George de Hevesy|Dänemark|Benannt nach Hafnia, dem lateinischen Namen von Kopenhagen. Hafnium fängt Neutronen sehr gut ein und wird daher in Steuerstäben von Kernreaktoren verwendet, außerdem in der Halbleiterfertigung und in Superlegierungen.
+73|3017|5458|16,65|+5|145|7,550|krz|n||1802|Anders Gustaf Ekeberg|Schweden|Benannt nach Tantalus aus der griechischen Mythologie, weil das Metall selbst in Säure gelegt keine Säure „aufnimmt“. Tantal ist sehr korrosionsbeständig. Es wird für Kondensatoren in Handys und Computern sowie für Implantate verwendet.
+74|3422|5555|19,25|+4, +6|135|7,864|krz|n||1783|Juan José Elhuyar, Fausto Elhuyar|Spanien|Der Name kommt von „Wolfrahm“ (Wolfsschaum), weil das Erz beim Zinnschmelzen Zinn „fraß wie ein Wolf“. Wolfram hat den höchsten Schmelzpunkt aller Metalle. Es wird für Glühfäden, Hartmetallwerkzeuge und Schweißelektroden verwendet.
+75|3186|5596|21,02|+4, +7|135|7,834|hdp|n||1925|Walter Noddack, Ida Tacke, Otto Berg|Deutschland|Benannt nach dem Rhein (lat. Rhenus). Rhenium ist eines der seltensten Elemente der Erdhülle. Es wird in Superlegierungen für Flugzeugturbinen und in Katalysatoren verwendet.
+76|3033|5012|22,59|+4, +8|130|8,438|hdp|n||1803|Smithson Tennant|England|Der Name kommt von griech. osme (Geruch), wegen des stechenden Geruchs von Osmiumtetroxid. Osmium ist das dichteste Element. Es wird für sehr harte Legierungen (z. B. Füllfederhalterspitzen) und als Färbemittel in der Mikroskopie verwendet.
+77|2446|4428|22,56|+3, +4|135|8,967|kfz|n||1803|Smithson Tennant|England|Der Name kommt von griech. iris (Regenbogen), wegen seiner vielfarbigen Salze. Iridium ist eines der korrosionsbeständigsten Metalle. Es wird für Zündkerzen, Tiegel und Elektroden verwendet; das Urmeter bestand aus Platin-Iridium.
+78|1768,3|3825|21,45|+2, +4|135|8,959|kfz|n||1748|Antonio de Ulloa|Spanien|Der Name kommt von span. platina (kleines Silber). Platin ist ein sehr beständiges Edelmetall, das in Südamerika schon vor den Europäern bekannt war. Es wird für Abgaskatalysatoren, Schmuck, Elektroden und Krebsmedikamente (Cisplatin) verwendet.
+79|1064,2|2856|19,32|+1, +3|135|9,226|kfz|n||Altertum|unbekannt|–|Das Symbol Au kommt von lat. aurum. Gold ist ein sehr beständiges, gut formbares Edelmetall und wird seit Jahrtausenden geschätzt. Es wird für Schmuck, als Geldanlage, in der Elektronik und in der Zahnmedizin verwendet.
+80|−38,8|356,7|13,53|+1, +2|150|10,438|rhomboedrisch|n||Altertum|unbekannt|–|Das Symbol Hg kommt von griech. hydrargyros (Wassersilber). Quecksilber ist das einzige bei Raumtemperatur flüssige Metall, seine Dämpfe sind giftig. Es wurde für Thermometer, Zahnamalgam und Energiesparlampen verwendet.
+81|304|1473|11,85|+1, +3|190|6,108|hdp|n||1861|William Crookes|England|Der Name kommt von griech. thallos (grüner Zweig), nach seiner grünen Spektrallinie. Thallium ist sehr giftig. Es wird in Spezialgläsern und Infrarotdetektoren verwendet; früher diente es als Rattengift.
+82|327,5|1749|11,34|+2, +4|180|7,417|kfz|n||Altertum|unbekannt|–|Das Symbol Pb kommt von lat. plumbum. Blei ist ein weiches, giftiges Schwermetall mit hoher Dichte. Es wird für Autobatterien und Strahlenschutz verwendet; früher auch für Wasserrohre und als Benzinzusatz.
+83|271,4|1564|9,78|+3|160|7,286|rhomboedrisch|n|2,0·10¹⁹ Jahre (Bi-209, praktisch stabil)|um 1500|unbekannt (1753 von Claude François Geoffroy als Element erkannt)|–|Der Name „Wismut“ stammt aus der Bergmannssprache. Bismut ist eigentlich radioaktiv, zerfällt aber so langsam, dass es praktisch stabil ist. Es wird für bleifreie Lote, Magenmittel und Kosmetik verwendet.
+84|254|962|9,20|+2, +4|190|8,414|kubisch primitiv|n|ca. 124 Jahre (Po-209)|1898|Marie Curie, Pierre Curie|Frankreich|Benannt nach Polen, dem Heimatland von Marie Curie. Polonium ist stark radioaktiv und sehr giftig. Es wird in Neutronenquellen und Antistatikgeräten verwendet.
+85|ca. 302|–|–|−1, +1||9,318|–|n|8,1 Stunden (At-210)|1940|Dale R. Corson, Kenneth Ross MacKenzie, Emilio Segrè|USA|Der Name kommt von griech. astatos (unbeständig). Astat ist das seltenste natürlich vorkommende Element; in der Erdkruste gibt es nur wenige Gramm davon. Das Isotop At-211 wird in der Krebstherapie erforscht.
+86|−71|−61,7|9,73 g/l|+2||10,749|kfz|n|3,8 Tage (Rn-222)|1900|Friedrich Ernst Dorn|Deutschland|Benannt nach Radium, aus dessen Zerfall es entsteht. Radon ist ein radioaktives Edelgas, das aus dem Boden in Keller gelangen kann und dort ein Gesundheitsrisiko darstellt. Es wird in Radonbädern verwendet.
+87|ca. 27|–|–|+1||4,073|–|n|22 Minuten (Fr-223)|1939|Marguerite Perey|Frankreich|Benannt nach Frankreich, dem Heimatland seiner Entdeckerin. Francium ist extrem selten und kurzlebig. Es wird nur in der Forschung verwendet.
+88|700|1737|5,5|+2|215|5,278|krz|n|1600 Jahre (Ra-226)|1898|Marie Curie, Pierre Curie|Frankreich|Der Name kommt von lat. radius (Strahl). Radium ist stark radioaktiv und wurde früher in Leuchtfarben für Uhren verwendet. Heute wird Ra-223 in der Krebstherapie eingesetzt.
+89|1050|3198|10,07|+3|195|5,380|kfz|n|21,8 Jahre (Ac-227)|1899|André-Louis Debierne|Frankreich|Der Name kommt von griech. aktis (Strahl). Actinium ist Namensgeber der Actinoide. Es wird in Neutronenquellen verwendet; Ac-225 wird in der Krebstherapie erforscht.
+90|1750|4788|11,72|+4|180|6,307|kfz|n|1,4·10¹⁰ Jahre (Th-232)|1828|Jöns Jakob Berzelius|Schweden|Benannt nach Thor, dem nordischen Donnergott. Thorium ist schwach radioaktiv und häufiger als Uran. Es wurde für Glühstrümpfe verwendet und gilt als möglicher Kernbrennstoff.
+91|1572|–|15,37|+5|180|5,89|tetragonal|n|32 760 Jahre (Pa-231)|1913/1917|Kasimir Fajans, Oswald Göhring, Otto Hahn, Lise Meitner|Deutschland|Der Name bedeutet „Vorläufer des Actiniums“ (griech. protos = erster), weil es zu Actinium zerfällt. Protactinium ist selten, radioaktiv und giftig. Es wird nur in der Forschung verwendet.
+92|1132|4131|19,05|+3, +4, +5, +6|175|6,194|orthorhombisch|n|4,5·10⁹ Jahre (U-238)|1789|Martin Heinrich Klaproth|Deutschland|Benannt nach dem kurz zuvor entdeckten Planeten Uranus. Uran ist das schwerste Element, das in größeren Mengen natürlich vorkommt. Es wird als Brennstoff in Kernkraftwerken und für Kernwaffen verwendet.
+93|639|4174|20,45|+3, +4, +5, +6|175|6,266|orthorhombisch|s|2,1 Mio. Jahre (Np-237)|1940|Edwin McMillan, Philip Abelson|USA|Benannt nach dem Planeten Neptun, der auf Uranus folgt. Neptunium ist das erste Transuran. Es wird zur Herstellung von Pu-238 verwendet.
+94|640|3228|19,82|+3, +4, +5, +6|175|6,026|monoklin|s|80 Mio. Jahre (Pu-244)|1940|Glenn T. Seaborg, Edwin McMillan, Joseph W. Kennedy, Arthur Wahl|USA|Benannt nach dem Zwergplaneten Pluto. Plutonium entsteht in Kernreaktoren. Es wird als Kernbrennstoff (MOX), für Kernwaffen und als Pu-238 in Radionuklidbatterien für Raumsonden verwendet.
+95|1176|2607|13,67|+3|175|5,974|hexagonal|k|7370 Jahre (Am-243)|1944|Glenn T. Seaborg, Ralph A. James, Leon O. Morgan, Albert Ghiorso|USA|Benannt nach Amerika, analog zu Europium. Am-241 steckt in vielen Rauchmeldern. Es wird auch in Neutronenquellen verwendet.
+96|1340|3110|13,51|+3|–|5,991|hexagonal|k|15,6 Mio. Jahre (Cm-247)|1944|Glenn T. Seaborg, Ralph A. James, Albert Ghiorso|USA|Benannt nach Marie und Pierre Curie. Curium wird als Energiequelle für Raumsonden und in Röntgenspektrometern von Mars-Rovern verwendet.
+97|986|–|14,78|+3, +4|–|6,198|hexagonal|k|1380 Jahre (Bk-247)|1949|Stanley G. Thompson, Albert Ghiorso, Glenn T. Seaborg|USA|Benannt nach der Stadt Berkeley in Kalifornien. Berkelium wird nur in der Forschung verwendet, z. B. als Ausgangsstoff für schwerere Elemente.
+98|900|–|15,1|+3|–|6,282|hexagonal|k|898 Jahre (Cf-251)|1950|Stanley G. Thompson, Kenneth Street Jr., Albert Ghiorso, Glenn T. Seaborg|USA|Benannt nach Kalifornien. Cf-252 ist eine starke Neutronenquelle, die bei der Materialprüfung und beim Anfahren von Kernreaktoren verwendet wird.
+99|860|–|8,84|+3|–|6,368|kfz|k|472 Tage (Es-252)|1952|Albert Ghiorso u. a.|USA|Benannt nach Albert Einstein. Einsteinium wurde in den Trümmern der ersten Wasserstoffbombe entdeckt. Es wird nur in der Forschung verwendet.
+100|ca. 1527|–|–|+3|–|6,50|–|k|100,5 Tage (Fm-257)|1952|Albert Ghiorso u. a.|USA|Benannt nach Enrico Fermi. Fermium wurde wie Einsteinium in den Trümmern der ersten Wasserstoffbombe entdeckt. Es wird nur in der Forschung verwendet.
+101|ca. 827|–|–|+2, +3|–|6,58|–|k|51,5 Tage (Md-258)|1955|Albert Ghiorso, Bernard G. Harvey, Gregory R. Choppin, Stanley G. Thompson, Glenn T. Seaborg|USA|Benannt nach Dmitri Mendelejew, dem Begründer des Periodensystems. Mendelevium wird nur in der Forschung verwendet.
+102|ca. 827|–|–|+2, +3|–|6,626|–|k|58 Minuten (No-259)|1966|Georgi Fljorow u. a. (Dubna)|UdSSR|Benannt nach Alfred Nobel. Nobelium wird nur in der Forschung verwendet.
+103|ca. 1627|–|–|+3|–|4,96|–|k|11 Stunden (Lr-266)|1961|Albert Ghiorso u. a.|USA|Benannt nach Ernest Lawrence, dem Erfinder des Zyklotrons. Lawrencium wird nur in der Forschung verwendet.
+104|–|–|–|+4|–|–|–|k|ca. 1,3 Stunden (Rf-267)|1964/1969|Forschungsgruppen in Dubna und Berkeley|UdSSR, USA|Benannt nach Ernest Rutherford. Rutherfordium ist das erste Transactinoid. Es wird nur in der Forschung verwendet.
+105|–|–|–|+5|–|–|–|k|ca. 1,2 Tage (Db-268)|1968/1970|Forschungsgruppen in Dubna und Berkeley|UdSSR, USA|Benannt nach Dubna, dem Standort des russischen Kernforschungszentrums. Dubnium wird nur in der Forschung verwendet.
+106|–|–|–|+6|–|–|–|k|ca. 14 Minuten (Sg-269)|1974|Albert Ghiorso u. a.|USA|Benannt nach Glenn T. Seaborg, der an der Entdeckung vieler Transurane beteiligt war. Seaborgium wird nur in der Forschung verwendet.
+107|–|–|–|+7|–|–|–|k|ca. 1 Minute (Bh-270)|1981|Peter Armbruster, Gottfried Münzenberg (GSI)|Deutschland|Benannt nach dem dänischen Physiker Niels Bohr. Bohrium wird nur in der Forschung verwendet.
+108|–|–|–|+8|–|–|–|k|ca. 16 Sekunden (Hs-269)|1984|Peter Armbruster, Gottfried Münzenberg (GSI)|Deutschland|Benannt nach dem Bundesland Hessen (lat. Hassia), in dem das GSI in Darmstadt liegt. Hassium wird nur in der Forschung verwendet.
+109|–|–|–|–|–|–|–|k|ca. 4,5 Sekunden (Mt-278)|1982|Peter Armbruster, Gottfried Münzenberg (GSI)|Deutschland|Benannt nach der Physikerin Lise Meitner. Meitnerium wird nur in der Forschung verwendet.
+110|–|–|–|–|–|–|–|k|ca. 13 Sekunden (Ds-281)|1994|Sigurd Hofmann u. a. (GSI)|Deutschland|Benannt nach der Stadt Darmstadt, dem Sitz des GSI. Darmstadtium wird nur in der Forschung verwendet.
+111|–|–|–|–|–|–|–|k|ca. 2 Minuten (Rg-282)|1994|Sigurd Hofmann u. a. (GSI)|Deutschland|Benannt nach Wilhelm Conrad Röntgen, dem Entdecker der Röntgenstrahlung. Roentgenium wird nur in der Forschung verwendet.
+112|–|–|–|–|–|–|–|k|ca. 30 Sekunden (Cn-285)|1996|Sigurd Hofmann u. a. (GSI)|Deutschland|Benannt nach dem Astronomen Nikolaus Kopernikus. Copernicium wird nur in der Forschung verwendet.
+113|–|–|–|–|–|–|–|k|ca. 10 Sekunden (Nh-286)|2004|Kosuke Morita u. a. (RIKEN)|Japan|Benannt nach Japan (jap. Nihon). Nihonium war das erste in Asien entdeckte Element. Es wird nur in der Forschung verwendet.
+114|–|–|–|–|–|–|–|k|ca. 2 Sekunden (Fl-289)|1999|Juri Oganessjan u. a. (Dubna)|Russland|Benannt nach dem Flerow-Laboratorium in Dubna, das nach dem Physiker Georgi Fljorow heißt. Flerovium wird nur in der Forschung verwendet.
+115|–|–|–|–|–|–|–|k|ca. 0,65 Sekunden (Mc-290)|2003|Forschungsgruppen in Dubna und Livermore|Russland, USA|Benannt nach der Region Moskau, in der Dubna liegt. Moscovium wird nur in der Forschung verwendet.
+116|–|–|–|–|–|–|–|k|ca. 0,06 Sekunden (Lv-293)|2000|Forschungsgruppen in Dubna und Livermore|Russland, USA|Benannt nach dem Lawrence Livermore National Laboratory in Kalifornien. Livermorium wird nur in der Forschung verwendet.
+117|–|–|–|–|–|–|–|k|ca. 0,05 Sekunden (Ts-294)|2010|Forschungsgruppen in Dubna, Oak Ridge und Livermore|Russland, USA|Benannt nach dem US-Bundesstaat Tennessee. Tenness wird nur in der Forschung verwendet.
+118|–|–|–|–|–|–|–|k|ca. 0,7 Millisekunden (Og-294)|2002|Juri Oganessjan u. a. (Dubna, Livermore)|Russland, USA|Benannt nach dem Physiker Juri Oganessjan. Oganesson ist das schwerste bekannte Element. Es wird nur in der Forschung verwendet.
+`;
+const EXTRA = {};
+EXTRA_RAW.trim().split("\n").forEach(line => {
+  const f = line.split("|");
+  EXTRA[Number(f[0])] = {
+    mp: f[1], bp: f[2], dens: f[3], ox: f[4], rad: f[5], ie: f[6], lattice: f[7],
+    occ: f[8], half: f[9], year: f[10], disc: f[11], country: f[12], text: f[13]
+  };
+});
+
+const LATTICE = {
+  kfz: "kubisch-flächenzentriert",
+  krz: "kubisch-raumzentriert",
+  hdp: "hexagonal dichteste Kugelpackung"
+};
+const OCC = { n: "natürliches Element", s: "künstlich (in der Natur nur in Spuren)", k: "künstliches Element" };
+
+const dash = v => (!v || v === "–") ? "–" : v;
+const withUnit = (v, u) => (!v || v === "–") ? "–" : (/[a-zA-Z]\/l/.test(v) ? v : `${v} ${u}`);
+const dens = v => (!v || v === "–") ? "–" : (v.includes("g/l") ? v.replace("g/l", "g/l (Gas, 0 °C)") : v.replace(/^([\d,]+)/, "$1 g/cm³"));
+
+function detailRows(e) {
+  const x = EXTRA[e.z];
+  return {
+    massFull: fmtMassFull(e.mass) + (e.mass.startsWith("[") ? " (langlebigstes Isotop)" : ""),
+    mp: withUnit(x.mp, "°C"),
+    bp: withUnit(x.bp, "°C"),
+    dens: dens(x.dens),
+    ox: dash(x.ox),
+    rad: withUnit(x.rad, "pm"),
+    ie: withUnit(x.ie, "eV"),
+    lattice: LATTICE[x.lattice] || dash(x.lattice),
+    occ: OCC[x.occ],
+    half: x.half ? x.half : "stabil (nicht radioaktiv)",
+    year: dash(x.year), disc: dash(x.disc), country: dash(x.country), text: x.text
+  };
+}
+
+// ---------- Detailfenster ----------
+const overlay = document.getElementById("overlay");
+const mBody = document.getElementById("mBody");
+const mTitle = document.getElementById("mTitle");
+let lastFocus = null, current = null, tab = "allg", cmpZ = null;
+
+function groupText(e) {
+  if (!e.group) return e.fRow === 1 ? "Lanthanoide (f-Block)" : "Actinoide (f-Block)";
+  return ROMAN[e.group] ? `${ROMAN[e.group]}. Hauptgruppe` : `Nebengruppe ${e.group}`;
+}
+const rowsHtml = rows => `<div class="rows">${rows.map(([k, v]) =>
+  `<div class="r"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}</div>`;
+
+// Mini-Periodensystem
+const mini = document.getElementById("mMini");
+const miniCells = new Map();
+ELEMENTS.forEach(e => {
+  const s = document.createElement("span");
+  if (e.fRow) { s.style.gridColumn = e.fCol + 4; s.style.gridRow = 8 + e.fRow + 1; }
+  else { s.style.gridColumn = e.group; s.style.gridRow = e.period; }
+  mini.appendChild(s);
+  miniCells.set(e.z, s);
+});
+const miniGap = document.createElement("span");
+miniGap.className = "gap"; miniGap.style.gridRow = 8; miniGap.style.gridColumn = 1;
+mini.appendChild(miniGap);
+
+const PERSON_SVG = `<svg width="84" height="96" viewBox="0 0 84 96" aria-hidden="true">
+  <rect x="1" y="1" width="82" height="94" rx="4" fill="#eef1f5" stroke="#a9b8cc"/>
+  <circle cx="42" cy="38" r="17" fill="none" stroke="#7f95b3" stroke-width="2"/>
+  <path d="M10 94 C12 70, 26 62, 42 62 C58 62, 72 70, 74 94" fill="none" stroke="#7f95b3" stroke-width="2"/></svg>`;
+
+function renderTab() {
+  const e = current, d = detailRows(e);
+  document.querySelectorAll("#mNav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.getElementById("mCmpBtn").classList.toggle("active", tab === "cmp");
+
+  if (tab === "allg") {
+    mTitle.textContent = "Allgemeines";
+    mBody.innerHTML = rowsHtml([
+      ["Klassifikation", CATEGORIES[e.category]],
+      ["Stoffklasse", CLASSES[e.cls].name.replace(/e \(Halbleiter\)$/, " (Halbleiter)").replace(/e$/, "")],
+      ["Gruppe, Periode", `${groupText(e)}, ${e.period}. Periode`],
+      ["Relative Atommasse", d.massFull]
+    ]) + `<h4>${e.name}</h4><p class="desc">${d.text}</p>`;
+  } else if (tab === "basis") {
+    mTitle.textContent = "Basisinformationen";
+    mBody.innerHTML = rowsHtml([
+      ["Vorkommen", d.occ],
+      ["Relative Atommasse", d.massFull],
+      ["Schmelzpunkt", d.mp],
+      ["Siedepunkt", d.bp],
+      ["Aggregatzustand bei 25 °C; 1013 hPa", e.state],
+      ["Dichte", d.dens],
+      ["Oxidationszahlen", d.ox],
+      ["Elektronegativität (Pauling)", fmtEn(e.en)],
+      ["Kristallgitter", d.lattice],
+      ["Atomradius", d.rad],
+      ["Elektronenkonfiguration", e.config],
+      ["Aufgefüllte Schale", `${SHELLS[shellIdx(e)]}-Schale`],
+      ["1. Ionisierungsenergie", d.ie],
+      ["Halbwertszeit (langlebigstes Isotop)", d.half]
+    ]) + `<p class="src">Werte gerundet; bei Elementen ab etwa Ordnungszahl 100 sind viele Eigenschaften nur vorhergesagt oder unbekannt („–“).</p>`;
+  } else if (tab === "entd") {
+    mTitle.textContent = "Entdecker";
+    const unknown = d.disc.startsWith("unbekannt");
+    mBody.innerHTML = rowsHtml([
+      ["Entdeckungsjahr", d.year],
+      ["Entdeckerland", d.country]
+    ]) + `<div class="person">${PERSON_SVG}<div>${unknown ? "Unbekannter Entdecker" + d.disc.replace(/^unbekannt/, "") : d.disc}</div></div>`;
+  } else {
+    mTitle.textContent = "Elementvergleich";
+    if (!cmpZ || cmpZ === e.z) cmpZ = e.z === 1 ? 2 : e.z - 1;
+    const o = ELEMENTS[cmpZ - 1], od = detailRows(o);
+    const opts = ELEMENTS.filter(x => x.z !== e.z).map(x =>
+      `<option value="${x.z}"${x.z === cmpZ ? " selected" : ""}>${x.z} – ${x.name} (${x.symbol})</option>`).join("");
+    const rows = [
+      ["Ordnungszahl", e.z, o.z],
+      ["Relative Atommasse", d.massFull, od.massFull],
+      ["Klassifikation", CATEGORIES[e.category], CATEGORIES[o.category]],
+      ["Gruppe", groupText(e), groupText(o)],
+      ["Periode", e.period, o.period],
+      ["Elektronegativität (Pauling)", fmtEn(e.en), fmtEn(o.en)],
+      ["Schmelzpunkt", d.mp, od.mp],
+      ["Siedepunkt", d.bp, od.bp],
+      ["Aggregatzustand (25 °C)", e.state, o.state],
+      ["Dichte", d.dens, od.dens],
+      ["Oxidationszahlen", d.ox, od.ox],
+      ["Atomradius", d.rad, od.rad],
+      ["1. Ionisierungsenergie", d.ie, od.ie],
+      ["Elektronenkonfiguration", e.config, o.config],
+      ["Entdeckungsjahr", d.year, od.year]
+    ];
+    mBody.innerHTML = `<div class="cmp-pick"><label for="cmpSel"><b>${e.name}</b> vergleichen mit:</label>
+      <select id="cmpSel">${opts}</select></div>
+      <table class="cmp"><thead><tr><th></th><th>${e.symbol} – ${e.name}</th><th>${o.symbol} – ${o.name}</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</tbody></table>`;
+    document.getElementById("cmpSel").addEventListener("change", ev => { cmpZ = Number(ev.target.value); renderTab(); });
+  }
+  mBody.scrollTop = 0;
+}
+
+function showElement(e) {
+  current = e;
+  document.getElementById("mHead").style.background = colorOf(e);
+  document.getElementById("mZ").textContent = e.z;
+  document.getElementById("mSym").textContent = e.symbol;
+  document.getElementById("mName").textContent = e.name;
+  document.getElementById("mMass").textContent = fmtMassFull(e.mass);
+  miniCells.forEach((s, z) => s.classList.toggle("cur", z === e.z));
+  renderTab();
+}
+
+function openModal(e) {
+  if (!overlay.classList.contains("open")) { lastFocus = document.activeElement; tab = "allg"; }
+  showElement(e);
+  overlay.classList.add("open");
+  overlay.setAttribute("aria-hidden", "false");
+  tooltip.classList.remove("show");
+  document.getElementById("mClose").focus();
+}
+function closeModal() {
+  overlay.classList.remove("open");
+  overlay.setAttribute("aria-hidden", "true");
+  if (lastFocus) lastFocus.focus();
+}
+function step(dir) {
+  const z = ((current.z - 1 + dir + ELEMENTS.length) % ELEMENTS.length);
+  showElement(ELEMENTS[z]);
+}
+
+document.querySelectorAll("#mNav button").forEach(b => b.addEventListener("click", () => { tab = b.dataset.tab; renderTab(); }));
+document.getElementById("mCmpBtn").addEventListener("click", () => { tab = "cmp"; renderTab(); });
+document.getElementById("mPrev").addEventListener("click", () => step(-1));
+document.getElementById("mNext").addEventListener("click", () => step(1));
+document.addEventListener("keydown", ev => {
+  if (!overlay.classList.contains("open") || ev.target.tagName === "SELECT") return;
+  if (ev.key === "ArrowRight") step(1);
+  if (ev.key === "ArrowLeft") step(-1);
+});
+
+table.addEventListener("click", ev => {
+  const t = ev.target.closest(".el");
+  if (t) openModal(ELEMENTS[t.dataset.z - 1]);
+});
+table.addEventListener("keydown", ev => {
+  const t = ev.target.closest(".el");
+  if (t && (ev.key === "Enter" || ev.key === " ")) {
+    ev.preventDefault();
+    openModal(ELEMENTS[t.dataset.z - 1]);
+  }
+});
+document.getElementById("mClose").addEventListener("click", closeModal);
+overlay.addEventListener("click", ev => { if (ev.target === overlay) closeModal(); });
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && overlay.classList.contains("open")) closeModal();
+});
+
+document.querySelectorAll("#viewToggle button").forEach(b => b.addEventListener("click", () => {
+  view = b.dataset.view;
+  layout();
+  updateHighlight();
+}));
+
+layout();
+applyColors();
+updateHighlight();
+</script>
+</body>
+</html>
